@@ -1,0 +1,712 @@
+(function () {
+  "use strict";
+
+  var creators = Array.isArray(window.CREATORS) ? window.CREATORS : [];
+  var assets = window.SITE_ASSETS || {};
+
+  var ALL_NAMES = creators.map(function (creator) { return creator.name; });
+
+  var CATEGORIES = [
+    {
+      id: "funny",
+      icon: "😂",
+      title: "Funniest Creator",
+      desc: "Who makes you laugh out loud?",
+      names: ALL_NAMES
+    },
+    {
+      id: "editing",
+      icon: "🎬",
+      title: "Best Editing",
+      desc: "Sharp cuts, smooth transitions, clean edits.",
+      names: ALL_NAMES
+    },
+    {
+      id: "animator",
+      icon: "🎞️",
+      title: "Best Animator",
+      desc: "The smoothest Orion Drift animations.",
+      names: ["Lun0o", "KitikVR"]
+    },
+    {
+      id: "skilled",
+      icon: "🕹️",
+      title: "Most Skilled",
+      desc: "The best player in the drift.",
+      names: ALL_NAMES
+    },
+    {
+      id: "best",
+      icon: "👑",
+      title: "GOAT of Orion Drift",
+      desc: "Simply the best creator out there.",
+      names: ALL_NAMES
+    },
+    {
+      id: "art",
+      icon: "🎨",
+      title: "Best 2D Artist",
+      desc: "The sharpest drawings and fan art.",
+      names: ["Purple_astro", "TwentySeven"]
+    },
+    {
+      id: "news",
+      icon: "📰",
+      title: "Game News Creator",
+      desc: "Who keeps the community up to date?",
+      names: ALL_NAMES
+    }
+  ];
+
+  var VOTE_KEY = "drifter-awards-votes-v2";
+  var memoryVotes = {};
+  var votes = loadVotes();
+  var activeCategory = CATEGORIES[0].id;
+  var activeFilter = "all";
+  var query = "";
+
+  var tabsEl = document.getElementById("category-tabs");
+  var nomineeGrid = document.getElementById("nominee-grid");
+  var directoryGrid = document.getElementById("directory-grid");
+  var categoryTitle = document.getElementById("category-title");
+  var categoryDesc = document.getElementById("category-desc");
+  var categoryEmoji = document.getElementById("category-emoji");
+  var categoryCount = document.getElementById("category-count");
+  var voteDots = document.getElementById("vote-dots");
+  var voteCount = document.getElementById("vote-count");
+  var yourPick = document.getElementById("your-pick");
+  var voteStatus = document.getElementById("vote-status");
+  var searchInput = document.getElementById("search");
+  var emptyState = document.getElementById("empty-state");
+  var copyButton = document.getElementById("copy-picks");
+  var resetButton = document.getElementById("reset-votes");
+  var filterButtons = Array.prototype.slice.call(document.querySelectorAll(".filter"));
+
+  var icons = {
+    tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.07-12.07z"/></svg>',
+    youtube: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
+    discord: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.369a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>',
+    fire: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>'
+  };
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function safeUrl(value) {
+    var raw = String(value == null ? "" : value).trim();
+    if (!raw) return "";
+    var candidate = /^https?:\/\//i.test(raw) ? raw : "https://" + raw;
+    try {
+      var url = new URL(candidate);
+      return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function initials(name) {
+    var parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+  }
+
+  function loadVotes() {
+    try {
+      var raw = window.localStorage.getItem(VOTE_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      return memoryVotes;
+    }
+  }
+
+  function saveVotes() {
+    memoryVotes = votes;
+    try { window.localStorage.setItem(VOTE_KEY, JSON.stringify(votes)); } catch (error) { /* ignore */ }
+  }
+
+  function getCategory(id) {
+    for (var i = 0; i < CATEGORIES.length; i += 1) {
+      if (CATEGORIES[i].id === id) return CATEGORIES[i];
+    }
+    return CATEGORIES[0];
+  }
+
+  function findCreator(name) {
+    for (var i = 0; i < creators.length; i += 1) {
+      if (creators[i].name === name) return creators[i];
+    }
+    return null;
+  }
+
+  var statusTimer = null;
+  function setStatus(message, good) {
+    if (!voteStatus) return;
+    voteStatus.textContent = message;
+    voteStatus.classList.toggle("is-good", Boolean(good));
+    if (statusTimer) window.clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(function () {
+      voteStatus.textContent = "";
+      voteStatus.classList.remove("is-good");
+    }, 3200);
+  }
+
+  function avatarMarkup(creator, safeName, className) {
+    var cls = className || "avatar";
+    var label = '<span class="' + cls + '__initials">' + escapeHtml(initials(creator.name)) + "</span>";
+    var source = escapeHtml(creator.avatar || "");
+    if (!source) return '<span class="' + cls + '">' + label + "</span>";
+    return '<span class="' + cls + '">' + label +
+      '<img src="' + source + '" alt="Avatar: ' + safeName + '" loading="lazy" /></span>';
+  }
+
+  function socialLink(url, platform, safeName) {
+    if (!url) return "";
+    var labels = { tiktok: "TikTok", youtube: "YouTube", discord: "Discord" };
+    var label = labels[platform] || platform;
+    return '<a class="social-link social-link--' + platform + '" href="' + escapeHtml(url) +
+      '" target="_blank" rel="noopener noreferrer" aria-label="' + label + ": " + safeName + '">' +
+      icons[platform] + "<span>" + label + "</span></a>";
+  }
+
+  /* ---------- Voting ---------- */
+
+  function renderProgress() {
+    if (!voteDots || !voteCount) return;
+    var picked = CATEGORIES.filter(function (category) { return Boolean(votes[category.id]); }).length;
+    voteDots.innerHTML = CATEGORIES.map(function (category) {
+      return '<span class="vote-dot' + (votes[category.id] ? " is-filled" : "") + '"></span>';
+    }).join("");
+    voteCount.textContent = picked + "/" + CATEGORIES.length;
+  }
+
+  function renderTabs() {
+    if (!tabsEl) return;
+    tabsEl.innerHTML = CATEGORIES.map(function (category) {
+      var isActive = category.id === activeCategory;
+      var picked = votes[category.id];
+      return '<button class="category-tab' + (isActive ? " is-active" : "") +
+        '" type="button" role="tab" aria-selected="' + isActive +
+        '" data-cat="' + escapeHtml(category.id) + '">' +
+        '<span class="category-tab__icon" aria-hidden="true">' + category.icon + "</span>" +
+        '<span class="category-tab__text"><strong>' + escapeHtml(category.title) + "</strong>" +
+        '<small><span class="category-tab__count">' + category.names.length + " nominees</span>" +
+        '<span class="category-tab__pick">' + (picked ? escapeHtml(picked) : "No pick") + "</span></small></span>" +
+        "</button>";
+    }).join("");
+    renderProgress();
+  }
+
+  function renderCategory() {
+    if (!nomineeGrid) return;
+    var category = getCategory(activeCategory);
+    if (categoryTitle) categoryTitle.textContent = category.title;
+    if (categoryDesc) categoryDesc.textContent = category.desc;
+    if (categoryEmoji) categoryEmoji.textContent = category.icon;
+
+    var nominees = category.names.map(findCreator).filter(Boolean);
+    if (categoryCount) categoryCount.textContent = nominees.length + " nominees";
+    nomineeGrid.classList.toggle("is-compact", nominees.length <= 2);
+    nomineeGrid.innerHTML = nominees.map(function (creator, index) {
+      var safeName = escapeHtml(creator.name || "Unnamed");
+      var selected = votes[category.id] === creator.name;
+      var blurb = creator.handle || String(creator.description || "").split("\n")[0] || "Orion Drift creator";
+      return '<button class="nominee' + (selected ? " is-selected" : "") +
+        '" type="button" data-name="' + safeName + '" aria-pressed="' + selected + '">' +
+        '<span class="nominee__rank">' + String(index + 1).padStart(2, "0") + "</span>" +
+        avatarMarkup(creator, safeName, "nominee__avatar") +
+        '<span class="nominee__meta"><strong>' + safeName + "</strong>" +
+        (creator.handle ? "<small>" + escapeHtml(creator.handle) + "</small>" : "") + "</span>" +
+        '<span class="nominee__blurb">' + escapeHtml(blurb) + "</span>" +
+        '<span class="nominee__check" aria-hidden="true">✓</span>' +
+        "</button>";
+    }).join("");
+
+    if (yourPick) yourPick.textContent = votes[category.id] || "—";
+  }
+
+  function voteFor(name) {
+    var category = getCategory(activeCategory);
+    if (votes[category.id] === name) {
+      delete votes[category.id];
+      setStatus("Vote removed for " + name + ".");
+    } else {
+      votes[category.id] = name;
+      setStatus("Vote saved: " + name + " — " + category.title, true);
+    }
+    saveVotes();
+    renderCategory();
+    renderTabs();
+  }
+
+  function copyPicks() {
+    var lines = CATEGORIES.map(function (category) {
+      return category.title + ": " + (votes[category.id] || "—");
+    });
+    var text = "My Drifter Awards picks\n" + lines.join("\n");
+
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (error) { ok = false; }
+      area.remove();
+      setStatus(ok ? "Picks copied to clipboard." : "Couldn't copy — select the picks manually.", ok);
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        setStatus("Picks copied to clipboard.", true);
+      }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function resetVotes() {
+    votes = {};
+    saveVotes();
+    renderCategory();
+    renderTabs();
+    setStatus("All votes reset.");
+  }
+
+  /* ---------- Directory ---------- */
+
+  function matches(creator) {
+    if (activeFilter === "tiktok" && !safeUrl(creator.tiktok)) return false;
+    if (activeFilter === "youtube" && !safeUrl(creator.youtube)) return false;
+    if (!query) return true;
+    var haystack = [creator.name, creator.handle, creator.description].join(" ").toLowerCase();
+    return haystack.indexOf(query) !== -1;
+  }
+
+  function cardMarkup(creator) {
+    var safeName = escapeHtml(creator.name || "Unnamed");
+    var badge = creator.featured
+      ? '<span class="card-badge card-badge--fire" aria-label="Fire badge">' + icons.fire + "</span>"
+      : "";
+    return '<article class="directory-card" data-name="' + safeName + '">' +
+      '<button class="card-close" type="button" aria-label="Close creator view">×</button>' +
+      badge +
+      '<div class="card-top">' +
+        avatarMarkup(creator, safeName) +
+        '<div class="card-identity">' +
+          '<h3 class="card-name">' + safeName + "</h3>" +
+          (creator.handle ? '<span class="card-handle">' + escapeHtml(creator.handle) + "</span>" : "") +
+        "</div>" +
+      "</div>" +
+      '<p class="card-description">' + (escapeHtml(creator.description || "") || "No bio yet.") + "</p>" +
+      '<div class="card-links">' +
+        socialLink(safeUrl(creator.tiktok), "tiktok", safeName) +
+        socialLink(safeUrl(creator.youtube), "youtube", safeName) +
+        socialLink(safeUrl(creator.discord), "discord", safeName) +
+      "</div>" +
+    "</article>";
+  }
+
+  function renderDirectory() {
+    if (!directoryGrid) return;
+    closeSpotlight();
+    var visible = creators.filter(matches);
+    directoryGrid.innerHTML = visible.map(cardMarkup).join("");
+    if (emptyState) emptyState.hidden = visible.length > 0;
+    if (!creators.length && emptyState) {
+      emptyState.textContent = "The lineup is empty — add creators in data/creators.js.";
+      emptyState.hidden = false;
+    }
+    directoryGrid.querySelectorAll(".avatar img").forEach(function (img) {
+      img.addEventListener("error", function () { img.remove(); });
+    });
+    attachCardInteractions();
+    setupReveals();
+  }
+
+  /* ---------- Card focus (JS tweens so preview advances) ---------- */
+
+  var backdrop = null;
+  var focusedCard = null;
+
+  function ensureBackdrop() {
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.className = "spotlight-backdrop";
+      backdrop.setAttribute("aria-hidden", "true");
+      backdrop.addEventListener("click", closeSpotlight);
+      document.body.appendChild(backdrop);
+    }
+    backdrop.classList.add("is-visible");
+  }
+
+  function tween(duration, step, done) {
+    var started = Date.now();
+    function frame() {
+      var t = Math.min(1, (Date.now() - started) / duration);
+      step(t);
+      if (t >= 1) {
+        if (done) done();
+      } else {
+        window.setTimeout(frame, 16);
+      }
+    }
+    frame();
+  }
+
+  function animateCardValue(card, prop, target, duration, suffix) {
+    if (!card.cardAnim) card.cardAnim = {};
+    var state = card.cardAnim[prop];
+    var startValue = state ? state.value : (prop === "--zoom" ? 1 : 0);
+    if (state && state.stop) state.stop();
+    state = { value: startValue, stop: null };
+    card.cardAnim[prop] = state;
+    var stopped = false;
+
+    state.stop = function () { stopped = true; };
+    tween(duration, function (t) {
+      if (stopped) return;
+      var eased = 1 - Math.pow(1 - t, 3);
+      state.value = startValue + (target - startValue) * eased;
+      card.style.setProperty(prop, state.value.toFixed(3) + suffix);
+    });
+  }
+
+  function animateBadge(card, toClose) {
+    var badge = card.querySelector(".card-badge");
+    if (!badge) return;
+    if (badge.badgeStop) badge.badgeStop();
+    var stopped = false;
+    badge.badgeStop = function () { stopped = true; };
+    var start = toClose ? 0 : 1;
+    var end = toClose ? 1 : 0;
+    tween(toClose ? 340 : 280, function (t) {
+      if (stopped) return;
+      var eased = 1 - Math.pow(1 - t, 3);
+      var p = start + (end - start) * eased;
+      badge.style.transform = "translateX(" + (-40 * p).toFixed(1) + "px) scale(" + (1 + 0.08 * p).toFixed(3) + ")";
+    });
+  }
+
+  function burstSparkles(card) {
+    var colors = ["var(--cyan)", "var(--violet)", "var(--pink)", "var(--gold)"];
+    for (var i = 0; i < 14; i += 1) {
+      var sparkle = document.createElement("span");
+      var angle = (Math.PI * 2 * i) / 14;
+      var distance = 80 + Math.random() * 80;
+      sparkle.className = "card-sparkle";
+      sparkle.style.setProperty("--x", (Math.cos(angle) * distance).toFixed(1) + "px");
+      sparkle.style.setProperty("--y", (Math.sin(angle) * distance).toFixed(1) + "px");
+      sparkle.style.setProperty("--delay", (Math.random() * 0.1).toFixed(2) + "s");
+      sparkle.style.background = colors[i % colors.length];
+      card.appendChild(sparkle);
+      window.setTimeout(function (node) { return function () { node.remove(); }; }(sparkle), 1300);
+    }
+  }
+
+  function openSpotlight(card) {
+    if (focusedCard === card) { closeSpotlight(); return; }
+    closeSpotlight();
+    focusedCard = card;
+    ensureBackdrop();
+    document.body.classList.add("spotlight-open");
+    card.classList.add("is-focused");
+    animateBadge(card, true);
+    animateCardValue(card, "--lift", 0, 260, "px");
+    animateCardValue(card, "--zoom", 1.1, 320, "");
+    card.style.setProperty("--rx", "0deg");
+    card.style.setProperty("--ry", "0deg");
+    burstSparkles(card);
+    var close = card.querySelector(".card-close");
+    if (close) close.focus({ preventScroll: true });
+  }
+
+  function closeSpotlight() {
+    if (!focusedCard) return;
+    animateBadge(focusedCard, false);
+    animateCardValue(focusedCard, "--zoom", 1, 300, "");
+    animateCardValue(focusedCard, "--lift", focusedCard.matches(":hover") ? -8 : 0, 260, "px");
+    focusedCard.classList.remove("is-focused");
+    focusedCard = null;
+    document.body.classList.remove("spotlight-open");
+    if (backdrop) backdrop.classList.remove("is-visible");
+  }
+
+  function attachCardInteractions() {
+    if (!directoryGrid) return;
+    directoryGrid.querySelectorAll(".directory-card").forEach(function (card) {
+      card.addEventListener("click", function (event) {
+        if (event.target.closest && event.target.closest("a, button")) return;
+        openSpotlight(card);
+      });
+
+      var close = card.querySelector(".card-close");
+      if (close) {
+        close.addEventListener("click", function (event) {
+          event.stopPropagation();
+          closeSpotlight();
+        });
+      }
+      card.querySelectorAll(".social-link").forEach(function (link) {
+        link.addEventListener("click", function (event) { event.stopPropagation(); });
+      });
+
+      card.addEventListener("mouseenter", function () {
+        if (focusedCard !== card) animateCardValue(card, "--lift", -8, 260, "px");
+      });
+      card.addEventListener("mousemove", function (event) {
+        if (focusedCard === card) return;
+        var rect = card.getBoundingClientRect();
+        var x = (event.clientX - rect.left) / rect.width - 0.5;
+        var y = (event.clientY - rect.top) / rect.height - 0.5;
+        card.style.setProperty("--ry", (x * 10).toFixed(2) + "deg");
+        card.style.setProperty("--rx", (-y * 10).toFixed(2) + "deg");
+        card.style.setProperty("--mx", ((x + 0.5) * 100).toFixed(1) + "%");
+        card.style.setProperty("--my", ((y + 0.5) * 100).toFixed(1) + "%");
+      });
+      card.addEventListener("mouseleave", function () {
+        animateCardValue(card, "--lift", 0, 300, "px");
+        card.style.setProperty("--rx", "0deg");
+        card.style.setProperty("--ry", "0deg");
+        card.style.setProperty("--mx", "50%");
+        card.style.setProperty("--my", "50%");
+      });
+    });
+  }
+
+  /* ---------- Reveal ---------- */
+  var revealObserver = null;
+  var revealFallbackDone = false;
+
+  function markRevealed(element) {
+    if (element.classList.contains("directory-card")) element.classList.add("is-revealed");
+    else element.classList.add("is-visible");
+  }
+
+  function setupReveals() {
+    var targets = Array.prototype.slice.call(
+      document.querySelectorAll(".reveal:not(.is-visible), .directory-card:not(.is-revealed)")
+    );
+    if (!targets.length) return;
+    if (revealFallbackDone || !("IntersectionObserver" in window)) {
+      document.documentElement.classList.add("reveal-instant");
+      targets.forEach(markRevealed);
+      return;
+    }
+    if (!revealObserver) {
+      revealObserver = new IntersectionObserver(function (entries) {
+        var ready = [];
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          ready.push(entry.target);
+          revealObserver.unobserve(entry.target);
+        });
+        if (!ready.length) return;
+        window.requestAnimationFrame(function () { ready.forEach(markRevealed); });
+      }, { threshold: 0.06, rootMargin: "0px 0px -4% 0px" });
+    }
+    targets.forEach(function (element) { revealObserver.observe(element); });
+  }
+
+  window.setTimeout(function () {
+    revealFallbackDone = true;
+    document.documentElement.classList.add("reveal-instant");
+    document
+      .querySelectorAll(".reveal:not(.is-visible), .directory-card:not(.is-revealed)")
+      .forEach(markRevealed);
+  }, 800);
+
+  /* ---------- Background assets ---------- */
+  function loadImage(src) {
+    return new Promise(function (resolve) {
+      if (!src) { resolve(null); return; }
+      var img = new Image();
+      img.onload = function () { resolve(src); };
+      img.onerror = function () { resolve(null); };
+      img.src = src;
+    });
+  }
+
+  function setupLogo() {
+    var logo = document.getElementById("site-logo");
+    var brand = document.querySelector(".brand");
+    if (!logo || !brand || !assets.logo) return;
+    loadImage(assets.logo).then(function (src) {
+      if (!src) return;
+      logo.src = src;
+      logo.hidden = false;
+      brand.classList.add("has-logo");
+    });
+  }
+
+  function setupBackgrounds() {
+    var container = document.getElementById("bg-photos");
+    var sources = Array.isArray(assets.backgrounds) ? assets.backgrounds : [];
+    if (!container || !sources.length) return;
+    Promise.all(sources.map(loadImage)).then(function (loaded) {
+      var valid = loaded.filter(Boolean);
+      if (!valid.length) return;
+      var layers = valid.map(function (src, index) {
+        var layer = document.createElement("div");
+        layer.className = "bg-photos__layer" + (index === 0 ? " is-active" : "");
+        layer.style.backgroundImage = "url(" + JSON.stringify(encodeURI(src)) + ")";
+        container.appendChild(layer);
+        return layer;
+      });
+      if (layers.length < 2) return;
+      var interval = Number(assets.backgroundInterval) || 30000;
+      var current = 0;
+      window.setInterval(function () {
+        var next = (current + 1) % layers.length;
+        layers[next].classList.add("is-active");
+        layers[current].classList.remove("is-active");
+        current = next;
+      }, interval);
+    });
+  }
+
+  function setupBackgroundScroll() {
+    var photos = document.getElementById("bg-photos");
+    var space = document.querySelector(".space-bg");
+    if (!photos || !space) return;
+    function update() {
+      var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      var y = window.scrollY || document.documentElement.scrollTop || 0;
+      var progress = Math.min(1, Math.max(0, y / max));
+      photos.style.setProperty("--bg-shift", (-Math.min(180, y * 0.1)).toFixed(1) + "px");
+      space.style.setProperty("--bg-dark", (progress * 0.5).toFixed(3));
+    }
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update, { passive: true });
+    update();
+  }
+
+  /* ---------- Cursor: exact dot, click-only sparks ---------- */
+  function setupCursor() {
+    var dot = document.querySelector(".cursor-dot");
+    var sparkLayer = document.getElementById("cursor-sparks");
+    var finePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!dot || !sparkLayer || !finePointer || reduced) return;
+    document.body.classList.add("has-custom-cursor");
+
+    var ready = false;
+    var colors = ["#65e8ff", "#a98bff", "#ff79b0", "#ffd36a", "#ffffff"];
+
+    function spawnSparks(px, py, amount) {
+      for (var i = 0; i < amount; i += 1) {
+        if (sparkLayer.childElementCount > 45) break;
+        let spark = document.createElement("span");
+        var angle = Math.random() * Math.PI * 2;
+        var distance = 20 + Math.random() * 48;
+        var size = 3 + Math.random() * 4;
+        var color = colors[Math.floor(Math.random() * colors.length)];
+        var duration = 420 + Math.random() * 360;
+        spark.className = "cursor-spark";
+        spark.style.width = size + "px";
+        spark.style.height = size + "px";
+        spark.style.background = color;
+        spark.style.color = color;
+        sparkLayer.appendChild(spark);
+
+        tween(duration, function (t) {
+          var eased = 1 - Math.pow(1 - t, 2);
+          var sx = px + Math.cos(angle) * distance * eased;
+          var sy = py + Math.sin(angle) * distance * eased;
+          spark.style.transform = "translate3d(" + sx.toFixed(1) + "px," + sy.toFixed(1) + "px,0)";
+          spark.style.opacity = String(Math.max(0, 0.95 * (1 - t)));
+        }, function () { spark.remove(); });
+      }
+    }
+
+    document.addEventListener("mousemove", function (event) {
+      if (!ready) {
+        ready = true;
+        document.body.classList.add("cursor-ready");
+      }
+      dot.style.transform = "translate3d(" + event.clientX + "px," + event.clientY + "px,0)";
+    });
+
+    document.addEventListener("mousedown", function (event) {
+      spawnSparks(event.clientX, event.clientY, 9);
+      var shock = document.createElement("span");
+      var px = event.clientX;
+      var py = event.clientY;
+      shock.className = "cursor-shock";
+      sparkLayer.appendChild(shock);
+      tween(560, function (t) {
+        var eased = 1 - Math.pow(1 - t, 3);
+        var scale = 0.35 + eased * 2.05;
+        shock.style.transform = "translate3d(" + px + "px," + py + "px,0) translate(-50%,-50%) scale(" + scale.toFixed(3) + ")";
+        shock.style.opacity = String(Math.max(0, 0.95 * (1 - t)));
+      }, function () { shock.remove(); });
+    });
+  }
+
+  /* ---------- Events & init ---------- */
+  if (tabsEl) {
+    tabsEl.addEventListener("click", function (event) {
+      var tab = event.target.closest && event.target.closest(".category-tab");
+      if (!tab) return;
+      activeCategory = tab.getAttribute("data-cat") || CATEGORIES[0].id;
+      renderTabs();
+      renderCategory();
+    });
+  }
+
+  if (nomineeGrid) {
+    nomineeGrid.addEventListener("click", function (event) {
+      var button = event.target.closest && event.target.closest(".nominee");
+      if (button) voteFor(button.getAttribute("data-name"));
+    });
+  }
+
+  if (copyButton) copyButton.addEventListener("click", copyPicks);
+  if (resetButton) resetButton.addEventListener("click", resetVotes);
+
+  if (searchInput) {
+    searchInput.addEventListener("input", function (event) {
+      query = event.target.value.trim().toLowerCase();
+      renderDirectory();
+    });
+  }
+
+  filterButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      activeFilter = button.getAttribute("data-filter") || "all";
+      filterButtons.forEach(function (other) {
+        var isActive = other === button;
+        other.classList.toggle("is-active", isActive);
+        other.setAttribute("aria-pressed", String(isActive));
+      });
+      renderDirectory();
+    });
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") { closeSpotlight(); return; }
+    var tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
+    if (event.key === "/" && tag !== "input" && tag !== "textarea") {
+      event.preventDefault();
+      if (searchInput) searchInput.focus();
+    }
+  });
+
+  var yearEl = document.getElementById("year");
+  if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+  renderTabs();
+  renderCategory();
+  renderDirectory();
+  setupLogo();
+  setupBackgrounds();
+  setupCursor();
+  setupBackgroundScroll();
+})();
