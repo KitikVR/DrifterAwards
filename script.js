@@ -38,7 +38,7 @@
     {
       id: "best",
       icon: "👑",
-      title: "GOAT of Orion Drift",
+      title: "GOATED",
       desc: "Simply the best creator out there.",
       names: ALL_NAMES
     },
