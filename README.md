@@ -20,8 +20,9 @@ KitikVR · Trench · SpectatorOD · WavyWaves · Lun0o · August · Polar · Pur
 
 ## Features
 
+- **Vote button** — opens a separate minimalist voting menu with all seven category tabs; the background stays visible.
 - **Category tabs** — switch between the seven awards.
-- **Nominee card** — click to vote; click the same card again to undo.
+- **Nominee card** — click to vote; click the same card again to undo. TikTok, YouTube and Discord icons open the creator's profiles; the fire badge is not shown here.
 - **Copy my picks** — copies all seven choices as text.
 - **Reset votes** — clears all saved picks.
 - **Progress dots** — show how many categories have a vote (`0/7` to `7/7`).

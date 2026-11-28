@@ -39,7 +39,10 @@
       </a>
 
       <nav class="nav" aria-label="Main navigation">
-        <a href="#awards">Vote</a>
+        <button id="vote-trigger" class="vote-trigger" type="button" aria-haspopup="dialog" aria-controls="vote-menu" aria-expanded="false">
+          <span class="vote-trigger__dot" aria-hidden="true"></span>
+          Vote
+        </button>
         <a href="#nominees">Nominees</a>
         <a href="#about">About</a>
       </nav>
@@ -56,7 +59,7 @@
           in seven community categories.
         </p>
         <div class="hero__actions">
-          <a class="btn btn--gold" href="#awards">Cast your vote <span aria-hidden="true">→</span></a>
+          <button class="btn btn--gold" type="button" data-open-vote>Cast your vote <span aria-hidden="true">→</span></button>
           <a class="btn btn--ghost" href="#nominees">Meet the nominees</a>
         </div>
         <p class="hero__footnote">15 creators · 7 categories · your picks stay in this browser</p>
@@ -81,35 +84,35 @@
         <p class="section-note">One pick per category. Tap a nominee to vote, tap again to undo.</p>
       </div>
 
-      <div id="category-tabs" class="category-tabs reveal" role="tablist" aria-label="Award categories"></div>
+      <div id="category-tabs" class="category-tabs reveal js-tabs" role="tablist" aria-label="Award categories"></div>
 
       <div class="board reveal" style="--reveal-delay: 60ms">
         <div class="board__head">
           <div class="board__title">
-            <span id="category-emoji" class="board__emoji" aria-hidden="true">😂</span>
+            <span id="category-emoji" class="board__emoji js-emoji" aria-hidden="true">😂</span>
             <div>
-              <h3 id="category-title">Funniest Creator</h3>
-              <p id="category-desc">Who makes you laugh out loud?</p>
+              <h3 id="category-title" class="js-title">Funniest Creator</h3>
+              <p id="category-desc" class="js-desc">Who makes you laugh out loud?</p>
             </div>
-            <span id="category-count" class="board__count">15 nominees</span>
+            <span id="category-count" class="board__count js-count">15 nominees</span>
           </div>
           <div class="board__pick">
             <span>Your pick</span>
-            <strong id="your-pick">—</strong>
+            <strong id="your-pick" class="js-pick">—</strong>
           </div>
         </div>
-        <div id="nominee-grid" class="nominee-grid"></div>
+        <div id="nominee-grid" class="nominee-grid js-nominees"></div>
       </div>
 
       <div class="board__footer reveal">
-        <button id="copy-picks" class="btn btn--small" type="button">Copy my picks</button>
-        <button id="reset-votes" class="btn btn--small btn--ghost" type="button">Reset votes</button>
+        <button id="copy-picks" class="btn btn--small js-copy" type="button">Copy my picks</button>
+        <button id="reset-votes" class="btn btn--small btn--ghost js-reset" type="button">Reset votes</button>
         <div class="vote-progress" aria-label="Voting progress">
           <span>Progress</span>
-          <div id="vote-dots" class="vote-dots" aria-hidden="true"></div>
-          <strong id="vote-count">0/7</strong>
+          <div id="vote-dots" class="vote-dots js-dots" aria-hidden="true"></div>
+          <strong id="vote-count" class="js-progress">0/7</strong>
         </div>
-        <span id="vote-status" class="vote-status" aria-live="polite"></span>
+        <span id="vote-status" class="vote-status js-status" aria-live="polite"></span>
       </div>
     </section>
 
@@ -157,6 +160,51 @@
       <span>Unofficial project. © <span id="year"></span></span>
     </div>
   </footer>
+
+  <div id="vote-menu" class="vote-menu" aria-hidden="true">
+    <div class="vote-menu__backdrop" data-close-vote aria-hidden="true"></div>
+    <div class="vote-menu__panel" role="dialog" aria-modal="true" aria-labelledby="vote-menu-title">
+      <div class="vote-menu__head">
+        <div>
+          <p class="kicker"><span class="kicker__dot"></span> Orion Drift community awards</p>
+          <h2 id="vote-menu-title">Choose your winners</h2>
+          <p class="vote-menu__hint">One pick per category. Tap the same card again to undo.</p>
+        </div>
+        <button class="vote-menu__close" type="button" data-close-vote aria-label="Close voting menu">×</button>
+      </div>
+
+      <div class="category-tabs js-tabs" role="tablist" aria-label="Award categories"></div>
+
+      <div class="board">
+        <div class="board__head">
+          <div class="board__title">
+            <span class="board__emoji js-emoji" aria-hidden="true">😂</span>
+            <div>
+              <h3 class="js-title">Funniest Creator</h3>
+              <p class="js-desc">Who makes you laugh out loud?</p>
+            </div>
+            <span class="board__count js-count">15 nominees</span>
+          </div>
+          <div class="board__pick">
+            <span>Your pick</span>
+            <strong class="js-pick">—</strong>
+          </div>
+        </div>
+        <div class="nominee-grid js-nominees"></div>
+      </div>
+
+      <div class="board__footer">
+        <button class="btn btn--small js-copy" type="button">Copy my picks</button>
+        <button class="btn btn--small btn--ghost js-reset" type="button">Reset votes</button>
+        <div class="vote-progress" aria-label="Voting progress">
+          <span>Progress</span>
+          <div class="vote-dots js-dots" aria-hidden="true"></div>
+          <strong class="js-progress">0/7</strong>
+        </div>
+        <span class="vote-status js-status" aria-live="polite"></span>
+      </div>
+    </div>
+  </div>
 
   <div class="cursor-dot" aria-hidden="true">
     <span class="cursor-dot__glow"></span>

@@ -65,22 +65,26 @@
   var activeFilter = "all";
   var query = "";
 
-  var tabsEl = document.getElementById("category-tabs");
-  var nomineeGrid = document.getElementById("nominee-grid");
+  function all(selector) {
+    return Array.prototype.slice.call(document.querySelectorAll(selector));
+  }
+
+  var tabLists = all(".js-tabs");
+  var nomineeGrids = all(".js-nominees");
+  var titleEls = all(".js-title");
+  var descEls = all(".js-desc");
+  var emojiEls = all(".js-emoji");
+  var countEls = all(".js-count");
+  var pickEls = all(".js-pick");
+  var dotEls = all(".js-dots");
+  var progressEls = all(".js-progress");
+  var statusEls = all(".js-status");
   var directoryGrid = document.getElementById("directory-grid");
-  var categoryTitle = document.getElementById("category-title");
-  var categoryDesc = document.getElementById("category-desc");
-  var categoryEmoji = document.getElementById("category-emoji");
-  var categoryCount = document.getElementById("category-count");
-  var voteDots = document.getElementById("vote-dots");
-  var voteCount = document.getElementById("vote-count");
-  var yourPick = document.getElementById("your-pick");
-  var voteStatus = document.getElementById("vote-status");
   var searchInput = document.getElementById("search");
   var emptyState = document.getElementById("empty-state");
-  var copyButton = document.getElementById("copy-picks");
-  var resetButton = document.getElementById("reset-votes");
-  var filterButtons = Array.prototype.slice.call(document.querySelectorAll(".filter"));
+  var filterButtons = all(".filter");
+  var voteMenu = document.getElementById("vote-menu");
+  var voteTriggers = all("#vote-trigger, [data-open-vote]");
 
   var icons = {
     tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.07-12.07z"/></svg>',
@@ -145,13 +149,16 @@
 
   var statusTimer = null;
   function setStatus(message, good) {
-    if (!voteStatus) return;
-    voteStatus.textContent = message;
-    voteStatus.classList.toggle("is-good", Boolean(good));
+    statusEls.forEach(function (el) {
+      el.textContent = message;
+      el.classList.toggle("is-good", Boolean(good));
+    });
     if (statusTimer) window.clearTimeout(statusTimer);
     statusTimer = window.setTimeout(function () {
-      voteStatus.textContent = "";
-      voteStatus.classList.remove("is-good");
+      statusEls.forEach(function (el) {
+        el.textContent = "";
+        el.classList.remove("is-good");
+      });
     }, 3200);
   }
 
@@ -173,20 +180,28 @@
       icons[platform] + "<span>" + label + "</span></a>";
   }
 
+  function socialIconLink(url, platform, safeName) {
+    if (!url) return "";
+    var labels = { tiktok: "TikTok", youtube: "YouTube", discord: "Discord" };
+    var label = labels[platform] || platform;
+    return '<a class="nominee__social nominee__social--' + platform + '" href="' + escapeHtml(url) +
+      '" target="_blank" rel="noopener noreferrer" aria-label="' + label + ": " + safeName +
+      '" title="' + label + '">' + icons[platform] + "</a>";
+  }
+
   /* ---------- Voting ---------- */
 
   function renderProgress() {
-    if (!voteDots || !voteCount) return;
     var picked = CATEGORIES.filter(function (category) { return Boolean(votes[category.id]); }).length;
-    voteDots.innerHTML = CATEGORIES.map(function (category) {
+    var dots = CATEGORIES.map(function (category) {
       return '<span class="vote-dot' + (votes[category.id] ? " is-filled" : "") + '"></span>';
     }).join("");
-    voteCount.textContent = picked + "/" + CATEGORIES.length;
+    dotEls.forEach(function (container) { container.innerHTML = dots; });
+    progressEls.forEach(function (el) { el.textContent = picked + "/" + CATEGORIES.length; });
   }
 
   function renderTabs() {
-    if (!tabsEl) return;
-    tabsEl.innerHTML = CATEGORIES.map(function (category) {
+    var markup = CATEGORIES.map(function (category) {
       var isActive = category.id === activeCategory;
       var picked = votes[category.id];
       return '<button class="category-tab' + (isActive ? " is-active" : "") +
@@ -198,35 +213,41 @@
         '<span class="category-tab__pick">' + (picked ? escapeHtml(picked) : "No pick") + "</span></small></span>" +
         "</button>";
     }).join("");
+    tabLists.forEach(function (list) { list.innerHTML = markup; });
     renderProgress();
   }
 
   function renderCategory() {
-    if (!nomineeGrid) return;
     var category = getCategory(activeCategory);
-    if (categoryTitle) categoryTitle.textContent = category.title;
-    if (categoryDesc) categoryDesc.textContent = category.desc;
-    if (categoryEmoji) categoryEmoji.textContent = category.icon;
+    titleEls.forEach(function (el) { el.textContent = category.title; });
+    descEls.forEach(function (el) { el.textContent = category.desc; });
+    emojiEls.forEach(function (el) { el.textContent = category.icon; });
 
     var nominees = category.names.map(findCreator).filter(Boolean);
-    if (categoryCount) categoryCount.textContent = nominees.length + " nominees";
-    nomineeGrid.classList.toggle("is-compact", nominees.length <= 2);
-    nomineeGrid.innerHTML = nominees.map(function (creator, index) {
+    countEls.forEach(function (el) { el.textContent = nominees.length + " nominees"; });
+    var markup = nominees.map(function (creator, index) {
       var safeName = escapeHtml(creator.name || "Unnamed");
       var selected = votes[category.id] === creator.name;
-      var blurb = creator.handle || String(creator.description || "").split("\n")[0] || "Orion Drift creator";
-      return '<button class="nominee' + (selected ? " is-selected" : "") +
-        '" type="button" data-name="' + safeName + '" aria-pressed="' + selected + '">' +
-        '<span class="nominee__rank">' + String(index + 1).padStart(2, "0") + "</span>" +
-        avatarMarkup(creator, safeName, "nominee__avatar") +
-        '<span class="nominee__meta"><strong>' + safeName + "</strong>" +
-        (creator.handle ? "<small>" + escapeHtml(creator.handle) + "</small>" : "") + "</span>" +
-        '<span class="nominee__blurb">' + escapeHtml(blurb) + "</span>" +
-        '<span class="nominee__check" aria-hidden="true">✓</span>' +
-        "</button>";
+      return '<div class="nominee' + (selected ? " is-selected" : "") + '" data-name="' + safeName + '">' +
+        '<button class="nominee__vote" type="button" data-name="' + safeName +
+        '" aria-pressed="' + selected + '" aria-label="Vote for ' + safeName + '">' +
+          '<span class="nominee__rank">' + String(index + 1).padStart(2, "0") + "</span>" +
+          avatarMarkup(creator, safeName, "nominee__avatar") +
+          '<span class="nominee__meta"><strong>' + safeName + "</strong></span>" +
+          '<span class="nominee__check" aria-hidden="true">✓</span>' +
+        "</button>" +
+        '<div class="nominee__socials">' +
+          socialIconLink(safeUrl(creator.tiktok), "tiktok", safeName) +
+          socialIconLink(safeUrl(creator.youtube), "youtube", safeName) +
+          socialIconLink(safeUrl(creator.discord), "discord", safeName) +
+        "</div>" +
+      "</div>";
     }).join("");
-
-    if (yourPick) yourPick.textContent = votes[category.id] || "—";
+    nomineeGrids.forEach(function (grid) {
+      grid.classList.toggle("is-compact", nominees.length <= 2);
+      grid.innerHTML = markup;
+    });
+    pickEls.forEach(function (el) { el.textContent = votes[category.id] || "—"; });
   }
 
   function voteFor(name) {
@@ -650,26 +671,52 @@
     });
   }
 
+  /* ---------- Vote menu ---------- */
+  var lastVoteTrigger = null;
+
+  function openVoteMenu(trigger) {
+    if (!voteMenu) return;
+    closeSpotlight();
+    lastVoteTrigger = trigger || lastVoteTrigger;
+    voteMenu.classList.add("is-open");
+    voteMenu.setAttribute("aria-hidden", "false");
+    document.body.classList.add("vote-menu-open");
+    voteTriggers.forEach(function (el) { el.setAttribute("aria-expanded", "true"); });
+    var close = voteMenu.querySelector(".vote-menu__close");
+    if (close) close.focus({ preventScroll: true });
+  }
+
+  function closeVoteMenu() {
+    if (!voteMenu || !voteMenu.classList.contains("is-open")) return;
+    voteMenu.classList.remove("is-open");
+    voteMenu.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("vote-menu-open");
+    voteTriggers.forEach(function (el) { el.setAttribute("aria-expanded", "false"); });
+    if (lastVoteTrigger && lastVoteTrigger.focus) lastVoteTrigger.focus({ preventScroll: true });
+  }
+
   /* ---------- Events & init ---------- */
-  if (tabsEl) {
-    tabsEl.addEventListener("click", function (event) {
-      var tab = event.target.closest && event.target.closest(".category-tab");
-      if (!tab) return;
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+
+    var trigger = target.closest("#vote-trigger, [data-open-vote]");
+    if (trigger) { event.preventDefault(); openVoteMenu(trigger); return; }
+    if (target.closest("[data-close-vote]")) { closeVoteMenu(); return; }
+
+    var tab = target.closest(".category-tab");
+    if (tab) {
       activeCategory = tab.getAttribute("data-cat") || CATEGORIES[0].id;
       renderTabs();
       renderCategory();
-    });
-  }
+      return;
+    }
 
-  if (nomineeGrid) {
-    nomineeGrid.addEventListener("click", function (event) {
-      var button = event.target.closest && event.target.closest(".nominee");
-      if (button) voteFor(button.getAttribute("data-name"));
-    });
-  }
-
-  if (copyButton) copyButton.addEventListener("click", copyPicks);
-  if (resetButton) resetButton.addEventListener("click", resetVotes);
+    var voteButton = target.closest(".nominee__vote");
+    if (voteButton) { voteFor(voteButton.getAttribute("data-name")); return; }
+    if (target.closest(".js-copy")) { copyPicks(); return; }
+    if (target.closest(".js-reset")) { resetVotes(); }
+  });
 
   if (searchInput) {
     searchInput.addEventListener("input", function (event) {
@@ -691,9 +738,13 @@
   });
 
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") { closeSpotlight(); return; }
+    if (event.key === "Escape") {
+      if (voteMenu && voteMenu.classList.contains("is-open")) closeVoteMenu();
+      else closeSpotlight();
+      return;
+    }
     var tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
-    if (event.key === "/" && tag !== "input" && tag !== "textarea") {
+    if (event.key === "/" && tag !== "input" && tag !== "textarea" && !(voteMenu && voteMenu.classList.contains("is-open"))) {
       event.preventDefault();
       if (searchInput) searchInput.focus();
     }
