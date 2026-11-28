@@ -85,6 +85,10 @@
   var filterButtons = all(".filter");
   var voteMenu = document.getElementById("vote-menu");
   var voteTriggers = all("#vote-trigger, [data-open-vote]");
+  var resultCard = document.getElementById("result-card");
+  var resultList = document.getElementById("result-list");
+  var showResultButton = document.getElementById("show-result");
+  var previouslyComplete = CATEGORIES.every(function (category) { return Boolean(votes[category.id]); });
 
   var icons = {
     tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.07-12.07z"/></svg>',
@@ -198,6 +202,14 @@
     }).join("");
     dotEls.forEach(function (container) { container.innerHTML = dots; });
     progressEls.forEach(function (el) { el.textContent = picked + "/" + CATEGORIES.length; });
+
+    var complete = picked === CATEGORIES.length;
+    if (showResultButton) showResultButton.hidden = !complete;
+    if (resultCard) {
+      if (!complete && resultCard.classList.contains("is-open")) hideResult();
+      if (complete && !previouslyComplete) showResult();
+    }
+    previouslyComplete = complete;
   }
 
   function renderTabs() {
@@ -695,6 +707,42 @@
     if (lastVoteTrigger && lastVoteTrigger.focus) lastVoteTrigger.focus({ preventScroll: true });
   }
 
+  /* ---------- Result card ---------- */
+  function renderResult() {
+    if (!resultList) return;
+    resultList.innerHTML = CATEGORIES.map(function (category) {
+      var creator = findCreator(votes[category.id]);
+      if (!creator) return "";
+      var safeName = escapeHtml(creator.name);
+      return '<div class="result-row">' +
+        avatarMarkup(creator, safeName, "result-card__avatar") +
+        '<span class="result-row__meta"><small>' + escapeHtml(category.title) + "</small>" +
+        "<strong>" + safeName + "</strong></span>" +
+        '<span class="result-row__check" aria-hidden="true">✓</span>' +
+      "</div>";
+    }).join("");
+  }
+
+  function showResult() {
+    if (!resultCard) return;
+    var complete = CATEGORIES.every(function (category) { return Boolean(votes[category.id]); });
+    if (!complete) return;
+    renderResult();
+    resultCard.classList.add("is-open");
+    resultCard.setAttribute("aria-hidden", "false");
+    document.body.classList.add("result-open");
+    var hide = resultCard.querySelector("[data-hide-result]:not(.result-card__backdrop)");
+    if (hide) hide.focus({ preventScroll: true });
+  }
+
+  function hideResult() {
+    if (!resultCard || !resultCard.classList.contains("is-open")) return;
+    resultCard.classList.remove("is-open");
+    resultCard.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("result-open");
+    if (showResultButton && !showResultButton.hidden) showResultButton.focus({ preventScroll: true });
+  }
+
   /* ---------- Events & init ---------- */
   document.addEventListener("click", function (event) {
     var target = event.target;
@@ -702,6 +750,8 @@
 
     var trigger = target.closest("#vote-trigger, [data-open-vote]");
     if (trigger) { event.preventDefault(); openVoteMenu(trigger); return; }
+    if (target.closest("#show-result")) { showResult(); return; }
+    if (target.closest("[data-hide-result]")) { hideResult(); return; }
     if (target.closest("[data-close-vote]")) { closeVoteMenu(); return; }
 
     var tab = target.closest(".category-tab");
@@ -739,7 +789,8 @@
 
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") {
-      if (voteMenu && voteMenu.classList.contains("is-open")) closeVoteMenu();
+      if (resultCard && resultCard.classList.contains("is-open")) hideResult();
+      else if (voteMenu && voteMenu.classList.contains("is-open")) closeVoteMenu();
       else closeSpotlight();
       return;
     }

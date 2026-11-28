@@ -20,12 +20,13 @@ KitikVR · Trench · SpectatorOD · WavyWaves · Lun0o · August · Polar · Pur
 
 ## Features
 
-- **Vote button** — opens a separate minimalist voting menu with all seven category tabs; the background stays visible.
+- **Vote button** — opens a separate minimalist voting menu with all seven category tabs; the background darkens and blurs behind it.
 - **Category tabs** — switch between the seven awards.
 - **Nominee card** — click to vote; click the same card again to undo. TikTok, YouTube and Discord icons open the creator's profiles; the fire badge is not shown here.
 - **Copy my picks** — copies all seven choices as text.
 - **Reset votes** — clears all saved picks.
 - **Progress dots** — show how many categories have a vote (`0/7` to `7/7`).
+- **Result card** — appears automatically at `7/7` with all picks; screenshot it, then hide it with the button, backdrop or `Esc`. **View result** reopens it.
 - **Directory search** — press `/` to focus, or use the **All / TikTok / YouTube** filters.
 - **Directory card** — click to open the focus view; close with `×`, the backdrop or `Esc`.
 - The fire badge is decorative. Cursor sparks and the shockwave appear only on click; there are no trailing particles.

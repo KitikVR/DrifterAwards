@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <a class="skip-link" href="#awards">Skip to voting</a>
+  <button class="skip-link" type="button" data-open-vote>Open voting menu</button>
 
   <div class="space-bg" aria-hidden="true">
     <div id="bg-photos" class="bg-photos"></div>
@@ -59,7 +59,7 @@
           in seven community categories.
         </p>
         <div class="hero__actions">
-          <button class="btn btn--gold" type="button" data-open-vote>Cast your vote <span aria-hidden="true">→</span></button>
+          <button class="btn btn--gold" type="button" data-open-vote>Open voting menu <span aria-hidden="true">→</span></button>
           <a class="btn btn--ghost" href="#nominees">Meet the nominees</a>
         </div>
         <p class="hero__footnote">15 creators · 7 categories · your picks stay in this browser</p>
@@ -77,48 +77,9 @@
       </div>
     </section>
 
-    <section class="awards container" id="awards">
-      <div class="section-head reveal">
-        <p class="kicker">01 / The vote</p>
-        <h2>Choose your winners</h2>
-        <p class="section-note">One pick per category. Tap a nominee to vote, tap again to undo.</p>
-      </div>
-
-      <div id="category-tabs" class="category-tabs reveal js-tabs" role="tablist" aria-label="Award categories"></div>
-
-      <div class="board reveal" style="--reveal-delay: 60ms">
-        <div class="board__head">
-          <div class="board__title">
-            <span id="category-emoji" class="board__emoji js-emoji" aria-hidden="true">😂</span>
-            <div>
-              <h3 id="category-title" class="js-title">Funniest Creator</h3>
-              <p id="category-desc" class="js-desc">Who makes you laugh out loud?</p>
-            </div>
-            <span id="category-count" class="board__count js-count">15 nominees</span>
-          </div>
-          <div class="board__pick">
-            <span>Your pick</span>
-            <strong id="your-pick" class="js-pick">—</strong>
-          </div>
-        </div>
-        <div id="nominee-grid" class="nominee-grid js-nominees"></div>
-      </div>
-
-      <div class="board__footer reveal">
-        <button id="copy-picks" class="btn btn--small js-copy" type="button">Copy my picks</button>
-        <button id="reset-votes" class="btn btn--small btn--ghost js-reset" type="button">Reset votes</button>
-        <div class="vote-progress" aria-label="Voting progress">
-          <span>Progress</span>
-          <div id="vote-dots" class="vote-dots js-dots" aria-hidden="true"></div>
-          <strong id="vote-count" class="js-progress">0/7</strong>
-        </div>
-        <span id="vote-status" class="vote-status js-status" aria-live="polite"></span>
-      </div>
-    </section>
-
     <section class="directory container" id="nominees">
       <div class="section-head reveal">
-        <p class="kicker">02 / The lineup</p>
+        <p class="kicker">The lineup</p>
         <h2>All 15 nominees</h2>
         <p class="section-note">Every creator, every link. Find someone new to follow.</p>
       </div>
@@ -142,14 +103,13 @@
 
     <section class="about container" id="about">
       <div class="about__card reveal">
-        <p class="kicker">03 / How it works</p>
+        <p class="kicker">How it works</p>
         <h2>Your vote, your orbit</h2>
         <p>
           Drifter Awards is an unofficial fan project. Choose one creator in each of seven
           categories — funniest, editing, animation, skill, GOATED, 2D art and game news.
           Your picks are saved right in this browser. Copy them to share with friends.
         </p>
-        <p class="about__note">No sign-up, no tracking. Edit the categories in <code>script.js</code>.</p>
       </div>
     </section>
   </main>
@@ -167,7 +127,7 @@
       <div class="vote-menu__head">
         <div>
           <p class="kicker"><span class="kicker__dot"></span> Orion Drift community awards</p>
-          <h2 id="vote-menu-title">Choose your winners</h2>
+          <h2 id="vote-menu-title">Vote for creators</h2>
           <p class="vote-menu__hint">One pick per category. Tap the same card again to undo.</p>
         </div>
         <button class="vote-menu__close" type="button" data-close-vote aria-label="Close voting menu">×</button>
@@ -196,6 +156,7 @@
       <div class="board__footer">
         <button class="btn btn--small js-copy" type="button">Copy my picks</button>
         <button class="btn btn--small btn--ghost js-reset" type="button">Reset votes</button>
+        <button id="show-result" class="btn btn--small" type="button" hidden>View result</button>
         <div class="vote-progress" aria-label="Voting progress">
           <span>Progress</span>
           <div class="vote-dots js-dots" aria-hidden="true"></div>
@@ -203,6 +164,25 @@
         </div>
         <span class="vote-status js-status" aria-live="polite"></span>
       </div>
+    </div>
+  </div>
+
+  <div id="result-card" class="result-card" aria-hidden="true">
+    <div class="result-card__backdrop" data-hide-result aria-hidden="true"></div>
+    <div class="result-card__sheet" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="result-card__top">
+        <span>Drifter Awards · 2026</span>
+        <strong>7/7</strong>
+      </div>
+      <div class="result-card__trophy" aria-hidden="true">🏆</div>
+      <h2 id="result-title">Your ballot is complete</h2>
+      <p class="result-card__sub">Your picks for the Orion Drift community awards.</p>
+      <div id="result-list" class="result-card__list"></div>
+      <div class="result-card__actions">
+        <button class="btn btn--small js-copy" type="button">Copy my picks</button>
+        <button class="btn btn--small btn--ghost" type="button" data-hide-result>Hide result</button>
+      </div>
+      <p class="result-card__foot">Unofficial fan project · your picks stay in this browser</p>
     </div>
   </div>
 
