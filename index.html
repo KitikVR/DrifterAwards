@@ -44,6 +44,7 @@
           Vote
         </button>
         <a href="#nominees">Nominees</a>
+        <a href="#stats">Results</a>
         <a href="#about">About</a>
       </nav>
     </div>
@@ -99,6 +100,19 @@
 
       <div id="directory-grid" class="directory-grid"></div>
       <p id="empty-state" class="empty-state" hidden>No nominees found. Try another name or filter.</p>
+    </section>
+
+    <section class="stats container" id="stats">
+      <div class="section-head reveal">
+        <p class="kicker">Results</p>
+        <h2>Community votes</h2>
+        <p class="section-note">Live totals from everyone who voted. Refresh to update.</p>
+      </div>
+      <div class="stats__tools reveal">
+        <button id="refresh-stats" class="btn btn--small" type="button">Refresh results</button>
+        <span id="stats-status" class="vote-status" aria-live="polite"></span>
+      </div>
+      <div id="stats-grid" class="stats-grid reveal"></div>
     </section>
 
     <section class="about container" id="about">
@@ -181,6 +195,7 @@
       <div class="result-card__actions">
         <button class="btn btn--small js-copy" type="button">Copy my picks</button>
         <button class="btn btn--small btn--ghost" type="button" data-hide-result>Hide result</button>
+        <a class="btn btn--small btn--ghost" href="#stats" data-hide-result>Community results</a>
       </div>
       <p class="result-card__foot">Unofficial fan project · your picks stay in this browser</p>
     </div>
@@ -195,6 +210,7 @@
 
   <script src="data/creators.js"></script>
   <script src="data/assets.js"></script>
+  <script src="data/config.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

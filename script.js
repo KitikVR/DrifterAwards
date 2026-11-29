@@ -3,6 +3,10 @@
 
   var creators = Array.isArray(window.CREATORS) ? window.CREATORS : [];
   var assets = window.SITE_ASSETS || {};
+  var config = window.SITE_CONFIG || {};
+  var SUPABASE_URL = String(config.supabaseUrl || "").replace(/\/$/, "");
+  var SUPABASE_KEY = String(config.supabaseAnonKey || "");
+  var VOTER_KEY = "drifter-awards-voter-id";
 
   var ALL_NAMES = creators.map(function (creator) { return creator.name; });
 
@@ -193,6 +197,139 @@
       '" title="' + label + '">' + icons[platform] + "</a>";
   }
 
+  /* ---------- Supabase ---------- */
+
+  function supabaseReady() {
+    return Boolean(SUPABASE_URL && SUPABASE_KEY && /^https:\/\//i.test(SUPABASE_URL));
+  }
+
+  function getVoterId() {
+    var id = "";
+    try { id = window.localStorage.getItem(VOTER_KEY) || ""; } catch (error) { /* ignore */ }
+    if (!id) {
+      id = window.crypto && window.crypto.randomUUID
+        ? window.crypto.randomUUID()
+        : "v-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+      try { window.localStorage.setItem(VOTER_KEY, id); } catch (error) { /* ignore */ }
+    }
+    return id;
+  }
+
+  function supabaseRequest(path, options) {
+    if (!supabaseReady()) return Promise.resolve(null);
+    var settings = options || {};
+    var headers = {
+      apikey: SUPABASE_KEY,
+      Authorization: "Bearer " + SUPABASE_KEY
+    };
+    if (settings.body) headers["Content-Type"] = "application/json";
+    if (settings.prefer) headers.Prefer = settings.prefer;
+    return fetch(SUPABASE_URL + "/rest/v1/" + path, {
+      method: settings.method || "GET",
+      headers: headers,
+      body: settings.body ? JSON.stringify(settings.body) : undefined,
+      keepalive: true
+    }).then(function (response) {
+      if (!response.ok) throw new Error("Supabase " + response.status);
+      return settings.parse === false ? true : response.json();
+    });
+  }
+
+  function syncVote(categoryId, creatorName) {
+    if (!supabaseReady()) return;
+    var voter = getVoterId();
+    var request;
+    if (creatorName) {
+      request = supabaseRequest("votes?on_conflict=voter_id,category", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=minimal",
+        body: { voter_id: voter, category: categoryId, creator: creatorName, updated_at: new Date().toISOString() },
+        parse: false
+      });
+    } else {
+      request = supabaseRequest("votes?voter_id=eq." + encodeURIComponent(voter) + "&category=eq." + encodeURIComponent(categoryId), {
+        method: "DELETE",
+        prefer: "return=minimal",
+        parse: false
+      });
+    }
+    request.then(loadStats).catch(function () { /* offline or not configured */ });
+  }
+
+  function resetRemoteVotes() {
+    if (!supabaseReady()) return;
+    supabaseRequest("votes?voter_id=eq." + encodeURIComponent(getVoterId()), {
+      method: "DELETE",
+      prefer: "return=minimal",
+      parse: false
+    }).then(loadStats).catch(function () { /* offline or not configured */ });
+  }
+
+  /* ---------- Community results ---------- */
+
+  var statsGrid = document.getElementById("stats-grid");
+  var statsStatus = document.getElementById("stats-status");
+  var statsLoading = false;
+  var statsQueued = false;
+
+  function setStatsStatus(message) {
+    if (statsStatus) statsStatus.textContent = message;
+  }
+
+  function renderStats(rows) {
+    if (!statsGrid) return;
+    var byCategory = {};
+    rows.forEach(function (row) {
+      if (!row || !row.category || !row.creator) return;
+      if (!byCategory[row.category]) byCategory[row.category] = [];
+      byCategory[row.category].push({ creator: row.creator, total: Number(row.total) || 0 });
+    });
+    statsGrid.innerHTML = CATEGORIES.map(function (category) {
+      var entries = (byCategory[category.id] || []).sort(function (a, b) { return b.total - a.total; });
+      var total = entries.reduce(function (sum, entry) { return sum + entry.total; }, 0);
+      var max = entries.length ? entries[0].total : 0;
+      var list = entries.length ? entries.map(function (entry) {
+        var width = max ? Math.max(4, Math.round((entry.total / max) * 100)) : 0;
+        var creator = findCreator(entry.creator);
+        var name = creator ? creator.name : entry.creator;
+        return '<div class="stat-row">' +
+          '<div class="stat-row__label"><span>' + escapeHtml(name) + "</span><span>" + entry.total + "</span></div>" +
+          '<div class="stat-row__track"><div class="stat-row__fill" style="width:' + width + '%"></div></div>' +
+        "</div>";
+      }).join("") : '<p class="stat-empty">No votes yet.</p>';
+      return '<article class="stat-card">' +
+        '<div class="stat-card__head"><h3>' + escapeHtml(category.title) + "</h3>" +
+        '<span class="stat-card__total">' + total + " votes</span></div>" + list + "</article>";
+    }).join("");
+  }
+
+  function loadStats() {
+    if (!statsGrid) return;
+    if (statsLoading) { statsQueued = true; return; }
+    if (!supabaseReady()) {
+      statsGrid.innerHTML = '<div class="stats-note">Statistics are not connected yet. Open <code>data/config.js</code>, add your Supabase URL and publishable key, then follow the setup in <code>README.md</code>.</div>';
+      return;
+    }
+    statsLoading = true;
+    setStatsStatus("Loading…");
+    supabaseRequest("vote_counts?select=category,creator,total", { method: "GET" })
+      .then(function (rows) {
+        renderStats(Array.isArray(rows) ? rows : []);
+        setStatsStatus("Updated just now.");
+      })
+      .catch(function () {
+        statsGrid.innerHTML = '<div class="stats-note">Could not load statistics. Check your Supabase URL, publishable key and the SQL setup in <code>README.md</code>.</div>';
+        setStatsStatus("");
+      })
+      .then(function () {
+        statsLoading = false;
+        if (statsQueued) {
+          statsQueued = false;
+          loadStats();
+        }
+      });
+  }
+
   /* ---------- Voting ---------- */
 
   function renderProgress() {
@@ -274,6 +411,7 @@
     saveVotes();
     renderCategory();
     renderTabs();
+    syncVote(category.id, votes[category.id] || null);
   }
 
   function copyPicks() {
@@ -311,6 +449,7 @@
     renderCategory();
     renderTabs();
     setStatus("All votes reset.");
+    resetRemoteVotes();
   }
 
   /* ---------- Directory ---------- */
@@ -775,6 +914,11 @@
     });
   }
 
+  var refreshStatsButton = document.getElementById("refresh-stats");
+  if (refreshStatsButton) {
+    refreshStatsButton.addEventListener("click", function () { loadStats(); });
+  }
+
   filterButtons.forEach(function (button) {
     button.addEventListener("click", function () {
       activeFilter = button.getAttribute("data-filter") || "all";
@@ -807,6 +951,7 @@
   renderTabs();
   renderCategory();
   renderDirectory();
+  loadStats();
   setupLogo();
   setupBackgrounds();
   setupCursor();
