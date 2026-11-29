@@ -15,5 +15,5 @@
 window.SITE_CONFIG = {
   supabaseUrl: "https://hhqgozekxocuwzblsspb.supabase.co",
   supabaseAnonKey: "sb_publishable_TJ2m9T_IQQ6FI1DWTcSb2g_sTUgmje9",
-  turnstileSiteKey: ""
+  turnstileSiteKey: "0x4AAAAAAGXwDQsK0LBTVgxz"
 };
