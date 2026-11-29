@@ -30,4 +30,4 @@ KitikVR · Trench · SpectatorOD · WavyWaves · Lun0o · August · Polar · Pur
 - **Directory search** — press `/` to focus, or use the **All / TikTok / YouTube** filters.
 - **Directory card** — click to open the focus view; close with `×`, the backdrop or `Esc`.
 - **Community results** — live vote totals from all visitors, shown in the **Results** section.
-- The fire badge is decorative. Cursor sparks and the shockwave appear only on click; there are no trailing particles.
+- **Suggest a creator** — send a name plus a TikTok/YouTube link; suggestions go to the same Supabase project.

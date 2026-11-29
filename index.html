@@ -91,10 +91,13 @@
           <input id="search" type="search" placeholder="Search creators…" autocomplete="off" aria-label="Search creators" />
           <kbd>/</kbd>
         </label>
-        <div class="filters" role="group" aria-label="Filter nominees">
-          <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">All</button>
-          <button class="filter" type="button" data-filter="tiktok" aria-pressed="false">TikTok</button>
-          <button class="filter" type="button" data-filter="youtube" aria-pressed="false">YouTube</button>
+        <div class="directory-tools__right">
+          <div class="filters" role="group" aria-label="Filter nominees">
+            <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">All</button>
+            <button class="filter" type="button" data-filter="tiktok" aria-pressed="false">TikTok</button>
+            <button class="filter" type="button" data-filter="youtube" aria-pressed="false">YouTube</button>
+          </div>
+          <button id="suggest-trigger" class="btn btn--small" type="button" data-open-suggest>Suggest a creator</button>
         </div>
       </div>
 
@@ -178,6 +181,43 @@
         </div>
         <span class="vote-status js-status" aria-live="polite"></span>
       </div>
+    </div>
+  </div>
+
+  <div id="suggest-modal" class="suggest-modal" aria-hidden="true">
+    <div class="suggest-modal__backdrop" data-close-suggest aria-hidden="true"></div>
+    <div class="suggest-modal__sheet" role="dialog" aria-modal="true" aria-labelledby="suggest-title">
+      <div class="suggest-modal__head">
+        <div>
+          <p class="kicker">Nominee ideas</p>
+          <h2 id="suggest-title">Suggest a creator</h2>
+          <p class="vote-menu__hint">Know someone who belongs here? Send a TikTok or YouTube link.</p>
+        </div>
+        <button class="vote-menu__close" type="button" data-close-suggest aria-label="Close suggestion form">×</button>
+      </div>
+      <form id="suggest-form" novalidate>
+        <label class="suggest-field">
+          <span>Creator name</span>
+          <input id="suggest-name" type="text" maxlength="80" placeholder="e.g. KitikVR" autocomplete="off" required />
+        </label>
+        <label class="suggest-field">
+          <span>TikTok link</span>
+          <input id="suggest-tiktok" type="url" placeholder="tiktok.com/@creator" autocomplete="off" />
+        </label>
+        <label class="suggest-field">
+          <span>YouTube link</span>
+          <input id="suggest-youtube" type="url" placeholder="youtube.com/@creator" autocomplete="off" />
+        </label>
+        <label class="suggest-field">
+          <span>Why they should be here (optional)</span>
+          <textarea id="suggest-note" maxlength="300" placeholder="A few words is enough."></textarea>
+        </label>
+        <p id="suggest-status" class="vote-status" aria-live="polite"></p>
+        <div class="suggest-modal__actions">
+          <button id="suggest-submit" class="btn btn--gold" type="submit">Send suggestion</button>
+          <button class="btn btn--ghost" type="button" data-close-suggest>Cancel</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -92,6 +92,11 @@
   var resultCard = document.getElementById("result-card");
   var resultList = document.getElementById("result-list");
   var showResultButton = document.getElementById("show-result");
+  var suggestModal = document.getElementById("suggest-modal");
+  var suggestForm = document.getElementById("suggest-form");
+  var suggestStatus = document.getElementById("suggest-status");
+  var suggestSubmit = document.getElementById("suggest-submit");
+  var lastSuggestTrigger = null;
   var previouslyComplete = CATEGORIES.every(function (category) { return Boolean(votes[category.id]); });
 
   var icons = {
@@ -117,6 +122,17 @@
     } catch (error) {
       return "";
     }
+  }
+
+  function validSocialUrl(value, platform) {
+    var candidate = safeUrl(value);
+    if (!candidate) return "";
+    var host = "";
+    try { host = new URL(candidate).hostname.toLowerCase().replace(/^www\./, ""); } catch (error) { return ""; }
+    var isTiktok = host === "tiktok.com" || /\.tiktok\.com$/.test(host);
+    var isYoutube = host === "youtube.com" || /\.youtube\.com$/.test(host) ||
+      host === "youtu.be" || /\.youtu\.be$/.test(host);
+    return platform === "tiktok" ? (isTiktok ? candidate : "") : (isYoutube ? candidate : "");
   }
 
   function initials(name) {
@@ -882,10 +898,79 @@
     if (showResultButton && !showResultButton.hidden) showResultButton.focus({ preventScroll: true });
   }
 
+  /* ---------- Suggest a creator ---------- */
+  function setSuggestStatus(message, good) {
+    if (!suggestStatus) return;
+    suggestStatus.textContent = message;
+    suggestStatus.classList.toggle("is-good", Boolean(good));
+  }
+
+  function openSuggestModal(trigger) {
+    if (!suggestModal) return;
+    closeSpotlight();
+    lastSuggestTrigger = trigger || lastSuggestTrigger;
+    suggestModal.classList.add("is-open");
+    suggestModal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("suggest-open");
+    setSuggestStatus("");
+    var name = document.getElementById("suggest-name");
+    if (name) name.focus({ preventScroll: true });
+  }
+
+  function closeSuggestModal() {
+    if (!suggestModal || !suggestModal.classList.contains("is-open")) return;
+    suggestModal.classList.remove("is-open");
+    suggestModal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("suggest-open");
+    if (lastSuggestTrigger && lastSuggestTrigger.focus) lastSuggestTrigger.focus({ preventScroll: true });
+  }
+
+  function submitSuggestion(event) {
+    event.preventDefault();
+    if (!suggestForm || !suggestSubmit) return;
+    var nameInput = document.getElementById("suggest-name");
+    var tiktokInput = document.getElementById("suggest-tiktok");
+    var youtubeInput = document.getElementById("suggest-youtube");
+    var noteInput = document.getElementById("suggest-note");
+    var name = nameInput ? nameInput.value.trim() : "";
+    var rawTiktok = tiktokInput ? tiktokInput.value.trim() : "";
+    var rawYoutube = youtubeInput ? youtubeInput.value.trim() : "";
+    var tiktok = rawTiktok ? validSocialUrl(rawTiktok, "tiktok") : "";
+    var youtube = rawYoutube ? validSocialUrl(rawYoutube, "youtube") : "";
+    var note = noteInput ? noteInput.value.trim() : "";
+
+    if (!name) { setSuggestStatus("Add the creator's name.", false); return; }
+    if ((rawTiktok && !tiktok) || (rawYoutube && !youtube)) {
+      setSuggestStatus("Use a valid TikTok or YouTube link.", false);
+      return;
+    }
+    if (!tiktok && !youtube) { setSuggestStatus("Add at least one TikTok or YouTube link.", false); return; }
+    if (!supabaseReady()) { setSuggestStatus("Suggestions are not connected yet.", false); return; }
+
+    suggestSubmit.disabled = true;
+    setSuggestStatus("Sending…");
+    supabaseRequest("suggestions", {
+      method: "POST",
+      prefer: "return=minimal",
+      body: { name: name, tiktok: tiktok || null, youtube: youtube || null, note: note || null },
+      parse: false
+    }).then(function () {
+      suggestForm.reset();
+      setSuggestStatus("Thanks! Your suggestion was sent.", true);
+      window.setTimeout(closeSuggestModal, 900);
+    }).catch(function () {
+      setSuggestStatus("Could not send. Try again in a moment.", false);
+    }).then(function () { suggestSubmit.disabled = false; });
+  }
+
   /* ---------- Events & init ---------- */
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
+
+    var suggestTrigger = target.closest("#suggest-trigger, [data-open-suggest]");
+    if (suggestTrigger) { event.preventDefault(); openSuggestModal(suggestTrigger); return; }
+    if (target.closest("[data-close-suggest]")) { closeSuggestModal(); return; }
 
     var trigger = target.closest("#vote-trigger, [data-open-vote]");
     if (trigger) { event.preventDefault(); openVoteMenu(trigger); return; }
@@ -914,6 +999,8 @@
     });
   }
 
+  if (suggestForm) suggestForm.addEventListener("submit", submitSuggestion);
+
   var refreshStatsButton = document.getElementById("refresh-stats");
   if (refreshStatsButton) {
     refreshStatsButton.addEventListener("click", function () { loadStats(); });
@@ -933,7 +1020,8 @@
 
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") {
-      if (resultCard && resultCard.classList.contains("is-open")) hideResult();
+      if (suggestModal && suggestModal.classList.contains("is-open")) closeSuggestModal();
+      else if (resultCard && resultCard.classList.contains("is-open")) hideResult();
       else if (voteMenu && voteMenu.classList.contains("is-open")) closeVoteMenu();
       else closeSpotlight();
       return;
