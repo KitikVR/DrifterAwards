@@ -31,3 +31,7 @@ KitikVR · Trench · SpectatorOD · WavyWaves · Lun0o · August · Polar · Pur
 - **Directory card** — click to open the focus view; close with `×`, the backdrop or `Esc`.
 - **Community results** — live vote totals from all visitors, shown in the **Results** section.
 - **Suggest a creator** — send a name plus a TikTok/YouTube link; suggestions go to the same Supabase project.
+
+## Setup
+
+Supabase tables, RLS policies, anonymous sign-ins and Turnstile instructions are in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
