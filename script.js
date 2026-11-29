@@ -6,7 +6,9 @@
   var config = window.SITE_CONFIG || {};
   var SUPABASE_URL = String(config.supabaseUrl || "").replace(/\/$/, "");
   var SUPABASE_KEY = String(config.supabaseAnonKey || "");
+  var TURNSTILE_KEY = String(config.turnstileSiteKey || "");
   var VOTER_KEY = "drifter-awards-voter-id";
+  var AUTH_KEY = "drifter-awards-auth";
 
   var ALL_NAMES = creators.map(function (creator) { return creator.name; });
 
@@ -213,13 +215,65 @@
       '" title="' + label + '">' + icons[platform] + "</a>";
   }
 
-  /* ---------- Supabase ---------- */
+  /* ---------- Supabase + protected anonymous sessions ---------- */
 
   function supabaseReady() {
     return Boolean(SUPABASE_URL && SUPABASE_KEY && /^https:\/\//i.test(SUPABASE_URL));
   }
 
+  function protectedMode() {
+    return Boolean(TURNSTILE_KEY);
+  }
+
+  function decodeJwtPayload(token) {
+    try {
+      var part = String(token || "").split(".")[1];
+      if (!part) return null;
+      return JSON.parse(window.atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function loadAuthSession() {
+    try {
+      var raw = window.localStorage.getItem(AUTH_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (!parsed || !parsed.access_token || !parsed.refresh_token) return null;
+      return parsed;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  var authSession = loadAuthSession();
+  var authPending = null;
+
+  function saveAuthSession(session) {
+    var payload = decodeJwtPayload(session.access_token);
+    var expiresAt = Number(session.expires_at) || (payload && Number(payload.exp)) ||
+      Math.floor(Date.now() / 1000) + 3600;
+    authSession = {
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+      expires_at: expiresAt,
+      user_id: (session.user && session.user.id) || (payload && payload.sub) || ""
+    };
+    try { window.localStorage.setItem(AUTH_KEY, JSON.stringify(authSession)); } catch (error) { /* ignore */ }
+  }
+
+  function clearAuthSession() {
+    authSession = null;
+    try { window.localStorage.removeItem(AUTH_KEY); } catch (error) { /* ignore */ }
+  }
+
+  function sessionIsFresh() {
+    return Boolean(authSession && authSession.access_token &&
+      Number(authSession.expires_at) > Math.floor(Date.now() / 1000) + 60);
+  }
+
   function getVoterId() {
+    if (protectedMode() && authSession && authSession.user_id) return authSession.user_id;
     var id = "";
     try { id = window.localStorage.getItem(VOTER_KEY) || ""; } catch (error) { /* ignore */ }
     if (!id) {
@@ -231,54 +285,212 @@
     return id;
   }
 
+  /* Turnstile: invisible, one fresh token per anonymous sign-in */
+  var turnstileReady = null;
+  var turnstileWidget = null;
+  var turnstileResolve = null;
+  var turnstileReject = null;
+  var turnstileTimer = null;
+
+  function loadTurnstile() {
+    if (window.turnstile && typeof window.turnstile.render === "function") {
+      return Promise.resolve(window.turnstile);
+    }
+    if (turnstileReady) return turnstileReady;
+    turnstileReady = new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.onload = function () {
+        if (window.turnstile && typeof window.turnstile.render === "function") resolve(window.turnstile);
+        else reject(new Error("Turnstile did not initialize"));
+      };
+      script.onerror = function () { reject(new Error("Turnstile failed to load")); };
+      document.head.appendChild(script);
+    }).catch(function (error) {
+      turnstileReady = null;
+      throw error;
+    });
+    return turnstileReady;
+  }
+
+  function finishTurnstile(token, error) {
+    var resolve = turnstileResolve;
+    var reject = turnstileReject;
+    turnstileResolve = null;
+    turnstileReject = null;
+    if (turnstileTimer) { window.clearTimeout(turnstileTimer); turnstileTimer = null; }
+    if (error) { if (reject) reject(error); }
+    else if (resolve) resolve(token);
+  }
+
+  function getTurnstileToken() {
+    if (!protectedMode()) return Promise.resolve("");
+    return loadTurnstile().then(function (turnstile) {
+      return new Promise(function (resolve, reject) {
+        if (turnstileResolve) { reject(new Error("Verification already in progress")); return; }
+        turnstileResolve = resolve;
+        turnstileReject = reject;
+        turnstileTimer = window.setTimeout(function () {
+          finishTurnstile(null, new Error("Turnstile timed out"));
+        }, 20000);
+
+        var container = document.getElementById("turnstile-container");
+        if (!container) {
+          container = document.createElement("div");
+          container.id = "turnstile-container";
+          container.setAttribute("aria-hidden", "true");
+          container.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none;";
+          document.body.appendChild(container);
+        }
+        try {
+          if (turnstileWidget == null) {
+            turnstileWidget = turnstile.render(container, {
+              sitekey: TURNSTILE_KEY,
+              size: "invisible",
+              execution: "execute",
+              callback: function (token) { finishTurnstile(token, null); },
+              "error-callback": function () { finishTurnstile(null, new Error("Turnstile challenge failed")); }
+            });
+          } else {
+            turnstile.reset(turnstileWidget);
+          }
+          turnstile.execute(turnstileWidget);
+        } catch (error) {
+          finishTurnstile(null, error);
+        }
+      });
+    });
+  }
+
+  function parseSession(response) {
+    if (!response.ok) {
+      return response.text().then(function (text) {
+        throw new Error("Auth " + response.status + ": " + text.slice(0, 200));
+      });
+    }
+    return response.json().then(function (data) {
+      var session = data && data.session;
+      if (!session || !session.access_token || !session.refresh_token) {
+        throw new Error("Anonymous session was not returned");
+      }
+      return session;
+    });
+  }
+
+  function signInAnonymously() {
+    return getTurnstileToken().then(function (token) {
+      return fetch(SUPABASE_URL + "/auth/v1/signup", {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: "Bearer " + SUPABASE_KEY,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          data: {},
+          gotrue_meta_security: { captcha_token: token || undefined }
+        })
+      }).then(parseSession);
+    });
+  }
+
+  function refreshSession(session) {
+    return fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token", {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: "Bearer " + SUPABASE_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    }).then(parseSession);
+  }
+
+  function ensureAuth() {
+    if (!supabaseReady() || !protectedMode()) return Promise.resolve(null);
+    if (sessionIsFresh()) return Promise.resolve(authSession.access_token);
+    if (authPending) return authPending;
+    var attempt = authSession && authSession.refresh_token
+      ? refreshSession(authSession).catch(function () {
+          clearAuthSession();
+          return signInAnonymously();
+        })
+      : signInAnonymously();
+    authPending = attempt.then(function (session) {
+      saveAuthSession(session);
+      return session.access_token;
+    }).then(function (token) {
+      authPending = null;
+      return token;
+    }, function (error) {
+      authPending = null;
+      throw error;
+    });
+    return authPending;
+  }
+
   function supabaseRequest(path, options) {
     if (!supabaseReady()) return Promise.resolve(null);
     var settings = options || {};
-    var headers = {
-      apikey: SUPABASE_KEY,
-      Authorization: "Bearer " + SUPABASE_KEY
-    };
-    if (settings.body) headers["Content-Type"] = "application/json";
-    if (settings.prefer) headers.Prefer = settings.prefer;
-    return fetch(SUPABASE_URL + "/rest/v1/" + path, {
-      method: settings.method || "GET",
-      headers: headers,
-      body: settings.body ? JSON.stringify(settings.body) : undefined,
-      keepalive: true
-    }).then(function (response) {
-      if (!response.ok) throw new Error("Supabase " + response.status);
-      return settings.parse === false ? true : response.json();
-    });
+    function send(token) {
+      var headers = {
+        apikey: SUPABASE_KEY,
+        Authorization: "Bearer " + (token || SUPABASE_KEY)
+      };
+      if (settings.body) headers["Content-Type"] = "application/json";
+      if (settings.prefer) headers.Prefer = settings.prefer;
+      return fetch(SUPABASE_URL + "/rest/v1/" + path, {
+        method: settings.method || "GET",
+        headers: headers,
+        body: settings.body ? JSON.stringify(settings.body) : undefined,
+        keepalive: true
+      }).then(function (response) {
+        if (!response.ok) throw new Error("Supabase " + response.status);
+        return settings.parse === false ? true : response.json();
+      });
+    }
+    if (!settings.auth) return send(null);
+    return ensureAuth().then(send);
   }
 
   function syncVote(categoryId, creatorName) {
     if (!supabaseReady()) return;
-    var voter = getVoterId();
-    var request;
-    if (creatorName) {
-      request = supabaseRequest("votes?on_conflict=voter_id,category", {
-        method: "POST",
-        prefer: "resolution=merge-duplicates,return=minimal",
-        body: { voter_id: voter, category: categoryId, creator: creatorName, updated_at: new Date().toISOString() },
-        parse: false
-      });
-    } else {
-      request = supabaseRequest("votes?voter_id=eq." + encodeURIComponent(voter) + "&category=eq." + encodeURIComponent(categoryId), {
+    ensureAuth().then(function () {
+      var voter = getVoterId();
+      if (creatorName) {
+        return supabaseRequest("votes?on_conflict=voter_id,category", {
+          auth: true,
+          method: "POST",
+          prefer: "resolution=merge-duplicates,return=minimal",
+          body: { voter_id: voter, category: categoryId, creator: creatorName, updated_at: new Date().toISOString() },
+          parse: false
+        });
+      }
+      return supabaseRequest("votes?voter_id=eq." + encodeURIComponent(voter) + "&category=eq." + encodeURIComponent(categoryId), {
+        auth: true,
         method: "DELETE",
         prefer: "return=minimal",
         parse: false
       });
-    }
-    request.then(loadStats).catch(function () { /* offline or not configured */ });
+    }).then(loadStats).catch(function () {
+      setStatus("Vote could not sync online. Try again.", false);
+    });
   }
 
   function resetRemoteVotes() {
     if (!supabaseReady()) return;
-    supabaseRequest("votes?voter_id=eq." + encodeURIComponent(getVoterId()), {
-      method: "DELETE",
-      prefer: "return=minimal",
-      parse: false
-    }).then(loadStats).catch(function () { /* offline or not configured */ });
+    ensureAuth().then(function () {
+      return supabaseRequest("votes?voter_id=eq." + encodeURIComponent(getVoterId()), {
+        auth: true,
+        method: "DELETE",
+        prefer: "return=minimal",
+        parse: false
+      });
+    }).then(loadStats).catch(function () {
+      setStatus("Could not clear votes online. Try again.", false);
+    });
   }
 
   /* ---------- Community results ---------- */
@@ -948,8 +1160,9 @@
     if (!supabaseReady()) { setSuggestStatus("Suggestions are not connected yet.", false); return; }
 
     suggestSubmit.disabled = true;
-    setSuggestStatus("Sending…");
+    setSuggestStatus(protectedMode() ? "Verifying…" : "Sending…");
     supabaseRequest("suggestions", {
+      auth: true,
       method: "POST",
       prefer: "return=minimal",
       body: { name: name, tiktok: tiktok || null, youtube: youtube || null, note: note || null },
